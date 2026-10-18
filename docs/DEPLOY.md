@@ -250,6 +250,10 @@ The Worker also skips Cloudflare's automatic per-request log line (`invocation_l
 | The tracker loads but no events arrive | In the browser's network tab, `POST /e` should return `202`. A redirect to `cloudflareaccess.com` means the bypass application doesn't cover `/e`. A `202` with no data means the event was dropped: check the `data-site` value matches the site's domain, the page's hostname is in the site's allowed hostnames, and your IP isn't in its blocklist. |
 | Events from `localhost` are ignored | Intended. Add `data-local` to the script tag while testing. |
 | Dashboard panels say "Still working…" for long ranges | Big date ranges on busy sites can take several seconds. R2 reads are cached, so repeat loads are quicker. Requests stop after 60 seconds. |
+| `More than one account available but unable to select one` | Set `CLOUDFLARE_ACCOUNT_ID` to the account you want. |
+| `CPU limits are not supported for the Free plan` (code 100328) | The query Worker needs the Workers Paid plan. See [Before you start](#before-you-start). |
+| `reached the Workers Free limit of 5 cron triggers per account` (code 10072) | Cron triggers are counted across every Worker in the account. Upgrade to Workers Paid, or remove triggers from other Workers. The Worker code itself is uploaded; only the schedules are missing. |
+| `assets.directory ... does not exist` on `deploy --dry-run` | Run `npm run build` first. |
 | `wrangler secret put` hangs | Run it in an interactive terminal, or pipe the value in: `printf %s "$VALUE" \| npx wrangler secret put NAME`. |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together, and [MIGRATING.md](MIGRATING.md) for moving from Plausible.

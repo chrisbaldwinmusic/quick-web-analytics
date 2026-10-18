@@ -62,6 +62,28 @@ And this access, which the person sets up themselves. Never ask them to paste a 
   to confirm.
 - **Node.js 22+**. Run `npm install` in the repository root.
 
+### Preflight (do this before creating anything)
+
+Each of these has caused a failed deploy halfway through, after resources were already created.
+
+1. **Pick the account explicitly.** If the person's login has more than one Cloudflare account, wrangler can't choose in
+   non-interactive mode. Confirm which account they mean and make sure `CLOUDFLARE_ACCOUNT_ID` is set to it.
+2. **Check the credentials are an API token.** `npx wrangler whoami` showing an *OAuth Token* usually means a login with
+   only `user (read)`-style scopes. That is not enough to create D1, R2, Workers or Access resources. Use the API token
+   described above. If the person points you at a file instead of exporting variables (for example the page Cloudflare
+   shows after creating a token, saved as Markdown or text), read the account ID and token out of it into environment
+   variables for each command, and never print the file. Verify with
+   `curl -s https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN"`,
+   and note the token's `expires_on`.
+3. **Check the plan and free cron slots.** The query Worker sets `limits.cpu_ms`, which Cloudflare rejects on the Free
+   plan (code 100328), and the main Worker needs two cron triggers. A Free account allows 5 cron triggers in total, shared
+   by every Worker on the account (code 10072). If the account is on Free, or may be out of cron slots, **ASK** before
+   starting. Don't edit `apps/query/wrangler.jsonc` to get round it without the person's agreement: dashboard queries will
+   probably exceed the Free plan's CPU time.
+4. **Agent permission prompts.** Creating Access applications and policies decides who can sign in, so some agent
+   environments block it until the person approves it explicitly. Tell the person up front that you'll do this in
+   Phase 3, rather than being surprised mid-deploy.
+
 ### Phase 1: storage and config
 
 ```sh
@@ -81,7 +103,8 @@ Edit `apps/worker/wrangler.jsonc`. It's JSONC, so keep the comments. The values 
 
 Leave `apps/query/wrangler.jsonc` alone.
 
-**Check:** `npx wrangler deploy --dry-run -c apps/worker/wrangler.jsonc` succeeds.
+**Check:** run `npm run build`, then `npx wrangler deploy --dry-run -c apps/worker/wrangler.jsonc`. It succeeds. (Before the
+first build the dry run fails because `apps/worker/public` doesn't exist yet; that's expected, not a config error.)
 
 ### Phase 2: database and deploy
 
@@ -89,6 +112,9 @@ Leave `apps/query/wrangler.jsonc` alone.
 (cd apps/worker && npx wrangler d1 migrations apply qwa --remote)
 npm run deploy        # builds the dashboard and tracker, deploys qwa-query first, then qwa
 ```
+
+**Note:** `npm run deploy` deploys both Workers before Access exists (Phase 3), so the hostname is open until Phase 3 is done.
+Go straight on to Phase 3.
 
 **Check:** `curl -s -o /dev/null -w "%{http_code}" https://<hostname>/t.js` returns `200`. The custom domain's certificate can
 take a minute or two on first deploy, so retry a few times before investigating.
